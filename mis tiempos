@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mis Contadores de Tiempo</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: #f4f7f6; color: #333; padding: 20px; }
+        .container { max-width: 500px; margin: 0 auto; }
+        h1 { text-align: center; margin-bottom: 20px; color: #2c3e50; }
+        .form-box { background: white; padding: 15px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); margin-bottom: 20px; display: flex; gap: 10px; }
+        input { flex: 1; padding: 10px; border: 1px solid #ccc; border-radius: 8px; font-size: 16px; }
+        button { background: #2ecc71; color: white; border: none; padding: 10px 15px; border-radius: 8px; font-size: 16px; cursor: pointer; font-weight: bold; }
+        .counter-card { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); margin-bottom: 15px; }
+        .counter-title { font-size: 20px; font-weight: bold; color: #34495e; margin-bottom: 5px; }
+        .time-elapsed { font-size: 24px; color: #e74c3c; font-weight: bold; margin: 10px 0; }
+        .card-actions { display: flex; gap: 10px; margin-top: 15px; }
+        .btn-reset { background: #3498db; flex: 1; border: none; color: white; padding: 10px; border-radius: 8px; font-weight: bold; }
+        .btn-delete { background: #e74c3c; padding: 10px; border: none; color: white; border-radius: 8px; }
+        .records-section { margin-top: 10px; padding-top: 10px; border-top: 1px solid #eee; font-size: 14px; color: #7f8c8d; }
+        .record-title { font-weight: bold; margin-bottom: 5px; color: #2c3e50; }
+        .record-item { background: #f8f9fa; padding: 4px 8px; border-radius: 4px; margin-bottom: 4px; display: flex; justify-content: space-between; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>⏱️ Mis Tiempos</h1>
+    <div class="form-box">
+        <input type="text" id="counterName" placeholder="Ej. Estudiando, Gym...">
+        <button type="button" onclick="createCounter()">Añadir</button>
+    </div>
+    <div id="countersContainer"></div>
+</div>
+<script>
+    let counters = JSON.parse(localStorage.getItem('myCounters')) || [];
+    function saveToStorage() { localStorage.setItem('myCounters', JSON.stringify(counters)); }
+    function createCounter() {
+        const input = document.getElementById('counterName');
+        const name = input.value.trim();
+        if (name === "") return; 
+        counters.push({ id: Date.now(), name: name, startTime: Date.now(), history: [] });
+        saveToStorage();
+        input.value = "";
+        renderCounters();
+    }
+    function deleteCounter(id) {
+        counters = counters.filter(c => c.id !== id);
+        saveToStorage();
+        renderCounters();
+    }
+    function resetCounter(id) {
+        const counter = counters.find(c => c.id === id);
+        if (counter) {
+            const timeDiff = Date.now() - counter.startTime;
+            counter.history.unshift({ date: new Date().toLocaleDateString(), duration: formatTimeText(timeDiff) });
+            counter.startTime = Date.now();
+            saveToStorage();
+            renderCounters();
+        }
+    }
+    function formatTimeText(ms) {
+        const totalSeconds = Math.floor(ms / 1000);
+        const totalMinutes = Math.floor(totalSeconds / 60);
+        const totalHours = Math.floor(totalMinutes / 60);
+        const totalDays = Math.floor(totalHours / 24);
+        if (totalDays >= 1) return `${totalDays} d y ${totalHours % 24} h`;
+        if (totalHours >= 1) return `${totalHours} h y ${totalMinutes % 60} min`;
+        if (totalMinutes >= 1) return `${totalMinutes} min y ${totalSeconds % 60} seg`;
+        return `${totalSeconds} seg`;
+    }
+    function renderCounters() {
+        const container = document.getElementById('countersContainer');
+        if (!container) return; container.innerHTML = "";
+        counters.forEach(counter => {
+            const card = document.createElement('div');
+            card.className = 'counter-card';
+            let historyHTML = counter.history.length > 0 ? `<div class="records-section"><div class="record-title">Historial / Récords:</div>${counter.history.map(h => `<div class="record-item"><span>${h.date}</span> <b>${h.duration}</b></div>`).join('')}</div>` : "";
+            card.innerHTML = `<div class="counter-title">${counter.name}</div><div class="time-elapsed" id="time-${counter.id}">${formatTimeText(Date.now() - counter.startTime)}</div><div class="card-actions"><button class="btn-reset" onclick="resetCounter(${counter.id})">Reiniciar y Guardar Récord</button><button class="btn-delete" onclick="deleteCounter(${counter.id})">🗑️</button></div>${historyHTML}`;
+            container.appendChild(card);
+        });
+    }
+    setInterval(() => {
+        counters.forEach(counter => {
+            const el = document.getElementById(`time-${counter.id}`);
+            if (el) el.innerText = formatTimeText(Date.now() - counter.startTime);
+        });
+    }, 1000);
+    document.addEventListener("DOMContentLoaded", renderCounters);
+    renderCounters();
+</script>
+</body>
+</html>
